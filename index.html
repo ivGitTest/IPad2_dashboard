@@ -55,12 +55,11 @@ body.night {
    auto-таблицу (width у table — минимум) и правая половина уедет под экран */
 .w-main { display: table; table-layout: fixed; width: 100%; height: 512px; }
 .w-main-cell { display: table-cell; vertical-align: middle; }
-/* Иконка слева увеличена вдвое (130 px). Шрифт температуры 190 px оставляет
-   место для минуса, двух цифр и градуса в строке шириной 511 px.
-   nowrap — температура не переносится; letter-spacing чуть сжимает цифры. */
-.w-now { display: table; width: 511px; margin: 6px 0 0 -20px; }
-.w-icon { display: table-cell; vertical-align: middle; width: 130px; height: 130px; padding-left: 6px; }
-.w-icon svg { width: 130px; height: 130px; }
+/* У строки запас по 10 px до краёв левой секции; иконка и температура
+   остаются в отдельных колонках даже с минусом и двумя цифрами. */
+.w-now { display: table; table-layout: fixed; width: 491px; margin: 6px 0 0 -10px; }
+.w-icon { display: table-cell; vertical-align: middle; width: 144px; height: 144px; padding: 0 8px; }
+.w-icon svg { width: 144px; height: 144px; }
 .w-temp {
   display: table-cell; vertical-align: middle;
   font-size: 190px; font-weight: 100; line-height: 1;
@@ -68,6 +67,7 @@ body.night {
   white-space: nowrap;
 }
 .w-temp .deg { font-size: .45em; font-weight: 100; vertical-align: .75em; }
+.w-temp .minus { font-size: .55em; vertical-align: .32em; }
 .w-desc { font-size: 36px; font-weight: 300; opacity: .9; margin-top: 8px; }
 .w-extra { font-size: 27px; font-weight: 300; opacity: .75; margin-top: 20px; }
 .w-upd { font-size: 21px; font-weight: 300; opacity: .45; margin-top: 20px;
@@ -201,7 +201,7 @@ body.night {
         <div class="w-city" id="wCity">&hellip;</div>
         <div class="w-now">
           <div class="w-icon" id="wIcon"></div>
-          <div class="w-temp"><span id="wTemp">--</span><span class="deg">&deg;</span></div>
+          <div class="w-temp"><span id="wTemp"><span id="wTempMinus" class="minus"></span><span id="wTempDigits">--</span></span><span class="deg">&deg;</span></div>
         </div>
         <div class="w-desc" id="wDesc">загрузка&hellip;</div>
         <div class="w-extra">
@@ -255,7 +255,8 @@ body.night {
           <g transform="translate(0 -18)">
           <g fill="none" stroke="#fff" stroke-width="1.5" stroke-opacity="0.85">
             <circle cx="315" cy="111" r="49"/>
-            <path d="M 315 56 V 166 M 260 111 H 370 M 276 72 L 354 150 M 276 150 L 354 72"/>
+            <path d="M 315 56 V 166 M 260 111 H 370"/>
+            <path d="M 281 77 L 349 145 M 281 145 L 349 77" stroke-dasharray="4 3"/>
           </g>
           <g fill="#fff" font-size="17" text-anchor="middle" font-weight="300">
             <text x="315" y="49">С</text><text x="315" y="183">Ю</text>
@@ -399,7 +400,8 @@ var ICONS = {
 // ---------- Погода ----------
 var elCity = document.getElementById('wCity');
 var elIcon = document.getElementById('wIcon');
-var elTemp = document.getElementById('wTemp');
+var elTempMinus = document.getElementById('wTempMinus');
+var elTempDigits = document.getElementById('wTempDigits');
 var elDesc = document.getElementById('wDesc');
 var elFeels = document.getElementById('wFeels');
 var elWind = document.getElementById('wWind');
@@ -554,8 +556,8 @@ function renderWind(speed, direction) {
   var hasDirection = valid && speed >= WIND_SOCK_LIMITS[0] && typeof direction === 'number' && isFinite(direction);
   elWindDirection.setAttribute('visibility', hasDirection ? 'visible' : 'hidden');
   if (hasDirection) {
-    // MET Norway: откуда дует. По заданию стрелка показывает КУДА (+180°).
-    elWindDirection.setAttribute('transform', 'rotate(' + ((direction + 180) % 360) + ' 315 111)');
+    // Стрелка указывает на сторону, откуда дует ветер, как в данных MET Norway.
+    elWindDirection.setAttribute('transform', 'rotate(' + (direction % 360) + ' 315 111)');
   }
 }
 
@@ -631,7 +633,10 @@ function renderWeather(w) {
   if (icon === 'sun' && !dayNow) { icon = 'moon'; }
   elIcon.innerHTML = ICONS[icon] || ICONS.clouds;
   document.body.className = dayNow ? 'day' : 'night';
-  elTemp.innerHTML = fmtDeg(w.temp);
+  var temp = fmtDeg(w.temp);
+  var negative = temp.charAt(0) === '−';
+  elTempMinus.textContent = negative ? '−' : '';
+  elTempDigits.textContent = negative ? temp.slice(1) : temp;
   elDesc.innerHTML = w.desc;
   elFeels.innerHTML = 'Ощущается ' + fmtDeg(w.feels) + '&deg;';
   renderWind(w.wind, w.wind_direction);

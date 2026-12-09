@@ -30,7 +30,19 @@ class DailyForecastTests(unittest.TestCase):
         series = [self.entry(start + timedelta(hours=h), -10 + h / 3)
                   for h in range(-3, 28, 6)]
         self.assertEqual(server.parse_daily_forecast(series, start - timedelta(hours=1)),
-                         [{"date": "2026-12-10", "temp": -6}])
+                         [{"date": "2026-12-10", "temp": -6, "icon": "clouds"}])
+
+    def test_icon_uses_nearest_local_noon_not_night_or_next_day(self):
+        start = datetime(2026, 12, 10, tzinfo=server.MSK)
+        series = [self.entry(start + timedelta(hours=h), -6) for h in range(0, 25, 6)]
+        for entry, symbol in zip(series, ("clearsky_night", "cloudy", "snow", "rain", "clearsky_day")):
+            entry["data"]["next_6_hours"] = {"summary": {"symbol_code": symbol}}
+        self.assertEqual(server.parse_daily_forecast(series, start - timedelta(hours=1)),
+                         [{"date": "2026-12-10", "temp": -6, "icon": "snow"}])
+        # Six-hourly UTC data need not include local noon: choose the nearest sample.
+        shifted = [self.entry(start + timedelta(hours=h), 2) for h in range(-3, 28, 6)]
+        shifted[2]["data"]["next_6_hours"] = {"summary": {"symbol_code": "clearsky_day"}}
+        self.assertEqual(server.parse_daily_forecast(shifted, start - timedelta(hours=1))[0]["icon"], "sun")
 
     def test_empty_incomplete_and_invalid_data(self):
         start = datetime(2026, 12, 9, tzinfo=server.MSK)
@@ -62,7 +74,7 @@ class DailyForecastTests(unittest.TestCase):
             self.assertTrue(server._cache["ok"])
             daily = server._cache["daily_forecast"]
             self.assertEqual(len(daily), 5)
-            self.assertEqual(daily[0], {"date": "2026-12-10", "temp": -12})
+            self.assertEqual(daily[0], {"date": "2026-12-10", "temp": -12, "icon": "clouds"})
             self.assertTrue(all(item["temp"] == -12 for item in daily))
             with patch("urllib.request.urlopen", side_effect=OSError("offline")):
                 server.fetch_weather()

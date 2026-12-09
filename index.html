@@ -83,10 +83,9 @@ body.night {
   height: 144px; border-top: 1px solid rgba(255,255,255,.12);
   -webkit-box-sizing: border-box; box-sizing: border-box;
 }
-.f-heading { font-size: 18px; font-weight: 300; line-height: 24px; opacity: .75; }
 .w-forecast {
   display: table; table-layout: fixed; width: 100%;
-  height: 119px;
+  height: 143px;
 }
 .f-item { display: table-cell; text-align: center; vertical-align: middle; }
 .f-time { font-size: 22px; font-weight: 300; opacity: .75; white-space: nowrap; }
@@ -96,7 +95,8 @@ body.night {
    (специфичность .f-icon svg * выше классов .rays/.drop/... — анимации гаснут) */
 .f-icon svg * { -webkit-animation: none; animation: none; }
 .f-temp { font-size: 28px; font-weight: 300; margin-top: 2px; white-space: nowrap; }
-.f-day { font-size: 20px; font-weight: 300; opacity: .75; line-height: 24px; }
+.f-day { font-size: 17px; font-weight: 300; opacity: .85; line-height: 24px; white-space: nowrap; }
+.f-weekday { font-size: 13px; margin-right: 5px; }
 .f-empty { display: table-cell; vertical-align: middle; font-size: 22px; opacity: .75; }
 
 /* --- Три равных сектора справа; table-cell совместим с iOS 9 --- */
@@ -216,11 +216,9 @@ body.night {
       </div>
     </div>
     <div class="w-forecast-section" role="region" aria-label="Прогноз на 5 дней">
-      <div class="f-heading">5 дней · средняя за сутки</div>
       <div class="w-forecast" id="wDailyForecast"><div class="f-empty">загрузка&hellip;</div></div>
     </div>
     <div class="w-forecast-section" role="region" aria-label="Прогноз на 4 часа">
-      <div class="f-heading">Ближайшие 4 часа</div>
       <div class="w-forecast" id="wForecast"></div>
     </div>
   </div>
@@ -662,13 +660,17 @@ function renderWeather(w) {
 
 function renderDailyForecast(list) {
   var html = '';
-  var weekdays = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+  var weekdays = ['ВС', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
+  var labels = { sun: 'Ясно', clouds: 'Облачно', rain: 'Дождь', snow: 'Снег' };
   for (var i = 0; i < Math.min(5, list.length); i++) {
     var f = list[i];
     var parts = f.date.split('-');
     var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-    html += '<div class="f-item"><div class="f-day">' + weekdays[date.getDay()] + '</div>'
-          + '<div class="f-time">' + pad2(date.getDate()) + '.' + pad2(date.getMonth() + 1) + '</div>'
+    var icon = Object.prototype.hasOwnProperty.call(labels, f.icon) ? f.icon : 'clouds';
+    html += '<div class="f-item"><div class="f-day"><span class="f-weekday">'
+          + weekdays[date.getDay()] + '</span> '
+          + pad2(date.getDate()) + '.' + pad2(date.getMonth() + 1) + '</div>'
+          + '<div class="f-icon" role="img" aria-label="' + labels[icon] + '">' + ICONS[icon] + '</div>'
           + '<div class="f-temp">' + fmtDeg(f.temp) + '&deg;</div></div>';
   }
   elDailyForecast.innerHTML = html || '<div class="f-empty">нет данных</div>';

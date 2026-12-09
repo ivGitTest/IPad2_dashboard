@@ -9,5 +9,6 @@ ipad-2.md
 *.bak
 references/
 requests/
+/drafts/
 /tests/test_server.py
 /tests/test_wind.js

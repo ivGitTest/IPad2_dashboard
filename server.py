@@ -249,14 +249,14 @@ def parse_daily_forecast(series, now_utc):
     for entry in series:
         value = entry.get("data", {}).get("instant", {}).get("details", {}).get("air_temperature")
         if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
-            points.append((parse_dt(entry["time"]), float(value)))
+            points.append((parse_dt(entry["time"]), float(value), map_symbol(symbol_of(entry))[0]))
     out = []
     midnight = now_utc.astimezone(MSK).replace(hour=0, minute=0, second=0, microsecond=0)
     for day in range(1, 6):
         start = midnight + timedelta(days=day)
         end = start + timedelta(days=1)
         integral = covered = 0
-        for (left, t_left), (right, t_right) in zip(points, points[1:]):
+        for (left, t_left, _), (right, t_right, _) in zip(points, points[1:]):
             duration = (right - left).total_seconds()
             a, b = max(start, left), min(end, right)
             if a >= b or not 0 < duration <= 6 * 3600:
@@ -267,7 +267,12 @@ def parse_daily_forecast(series, now_utc):
             integral += (ta + tb) / 2 * seconds
             covered += seconds
         if covered == 24 * 3600:
-            out.append({"date": start.strftime("%Y-%m-%d"), "temp": round(integral / covered)})
+            # A daytime snapshot represents the icon; the temperature remains a full-day mean.
+            noon = start + timedelta(hours=12)
+            sample = min((point for point in points if start <= point[0] < end),
+                         key=lambda point: abs((point[0] - noon).total_seconds()))
+            out.append({"date": start.strftime("%Y-%m-%d"), "temp": round(integral / covered),
+                        "icon": sample[2]})
     return out
 
 

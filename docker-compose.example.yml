@@ -1,0 +1,12 @@
+services:
+  dashboard:
+    build: .
+    container_name: home-dashboard
+    ports:
+      - "${PORT:-80}:${PORT:-80}"
+    environment:
+      PORT: "${PORT:-80}"
+    volumes:
+      # конфиг монтируется с хоста: правки без пересборки, применяются restart'ом
+      - ./config.json:/app/config.json:ro
+    restart: unless-stopped

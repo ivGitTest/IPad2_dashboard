@@ -1,4 +1,6 @@
 AGENTS.md
+docker-compose.yml
+.env
 config.json
 __pycache__
 .git

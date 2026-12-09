@@ -14,6 +14,7 @@ yr.no — бесплатно, без ключа, доступен из РФ) и 
 import errno
 import json
 import math
+import os
 import threading
 import time
 import urllib.request
@@ -28,7 +29,23 @@ DEFAULT_CONFIG = {
 }
 
 MIN_REFRESH_SEC = 60  # защита от банов Open-Meteo и бессмысленных значений
-PORT = 80
+
+
+def load_port():
+    """Read the listening port from the process environment; keep the old default."""
+    value = os.getenv("PORT")
+    if value is None:
+        return 80
+    try:
+        port = int(value)
+    except ValueError:
+        raise ValueError("PORT must be an integer between 1 and 65535") from None
+    if not 1 <= port <= 65535:
+        raise ValueError("PORT must be an integer between 1 and 65535")
+    return port
+
+
+PORT = load_port()
 
 
 def load_config():

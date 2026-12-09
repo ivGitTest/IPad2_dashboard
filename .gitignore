@@ -7,5 +7,5 @@ ipad-2.md
 *.bak
 references/
 requests/
-test_server.py
-test_wind.js
+/tests/test_server.py
+/tests/test_wind.js

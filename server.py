@@ -222,6 +222,38 @@ def parse_forecast(series, now_utc):
     return out
 
 
+def parse_daily_forecast(series, now_utc):
+    """Next five full MSK days; integrate linearly between model samples.
+
+    Time weighting avoids bias when MET switches from hourly to six-hourly
+    resolution. Only publish days covered from midnight to midnight.
+    """
+    points = []
+    for entry in series:
+        value = entry.get("data", {}).get("instant", {}).get("details", {}).get("air_temperature")
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            points.append((parse_dt(entry["time"]), float(value)))
+    out = []
+    midnight = now_utc.astimezone(MSK).replace(hour=0, minute=0, second=0, microsecond=0)
+    for day in range(1, 6):
+        start = midnight + timedelta(days=day)
+        end = start + timedelta(days=1)
+        integral = covered = 0
+        for (left, t_left), (right, t_right) in zip(points, points[1:]):
+            duration = (right - left).total_seconds()
+            a, b = max(start, left), min(end, right)
+            if a >= b or not 0 < duration <= 6 * 3600:
+                continue
+            ta = t_left + (t_right - t_left) * (a - left).total_seconds() / duration
+            tb = t_left + (t_right - t_left) * (b - left).total_seconds() / duration
+            seconds = (b - a).total_seconds()
+            integral += (ta + tb) / 2 * seconds
+            covered += seconds
+        if covered == 24 * 3600:
+            out.append({"date": start.strftime("%Y-%m-%d"), "temp": round(integral / covered)})
+    return out
+
+
 def local_pressure(details, altitude):
     """Оценка давления на высоте модели MET Norway, в мм рт. ст.
 
@@ -282,6 +314,7 @@ def fetch_weather():
             "updated": cur_dt.astimezone(MSK).strftime("%H:%M"),
             "fetched": int(time.time()),  # epoch последнего удачного обновления
             "forecast": parse_forecast(series, now_utc),
+            "daily_forecast": parse_daily_forecast(series, now_utc),
         }
     except Exception as exc:
         # city/refresh/lat/lon отдаём и при сбое: клиенту нужны город, порог

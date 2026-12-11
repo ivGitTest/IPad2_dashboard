@@ -111,33 +111,30 @@ MET_URL = (
 )
 MSK = timezone(timedelta(hours=3))  # Europe/Moscow: без DST с 2014, фиксировано +3
 
-# Символ MET Norway (без суффикса _day/_night) -> (иконка, описание).
-# Иконок ровно 4: sun/clouds/rain/snow.
+# MET Norway base symbol -> (distinct icon, Russian description).
 SYMBOLS = {
     "clearsky": ("sun", "Ясно"),
-    "fair": ("sun", "Преимущественно ясно"),
-    "partlycloudy": ("clouds", "Переменная облачность"),
+    "fair": ("fair", "Преимущественно ясно"),
+    "partlycloudy": ("partlycloudy", "Переменная облачность"),
     "cloudy": ("clouds", "Пасмурно"),
-    "fog": ("clouds", "Туман"),
-    "lightrain": ("rain", "Небольшой дождь"),
-    "rain": ("rain", "Дождь"),
-    "heavyrain": ("rain", "Сильный дождь"),
-    "lightrainshowers": ("rain", "Небольшой ливень"),
-    "rainshowers": ("rain", "Ливень"),
-    "heavyrainshowers": ("rain", "Сильный ливень"),
-    "lightsleet": ("rain", "Мокрый снег"),
-    "sleet": ("rain", "Мокрый снег"),
-    "heavysleet": ("rain", "Мокрый снег"),
-    "lightsleetshowers": ("rain", "Мокрый снег"),
-    "sleetshowers": ("rain", "Мокрый снег"),
-    "heavysleetshowers": ("rain", "Мокрый снег"),
-    "lightsnow": ("snow", "Небольшой снег"),
-    "snow": ("snow", "Снег"),
-    "heavysnow": ("snow", "Снегопад"),
-    "lightsnowshowers": ("snow", "Небольшой снег"),
-    "snowshowers": ("snow", "Снег"),
-    "heavysnowshowers": ("snow", "Снегопад"),
+    "fog": ("fog", "Туман"),
 }
+for _kind, _names in (
+        ("rain", ("Небольшой дождь", "Дождь", "Сильный дождь")),
+        ("sleet", ("Небольшой мокрый снег", "Мокрый снег", "Сильный мокрый снег")),
+        ("snow", ("Небольшой снег", "Снег", "Снегопад"))):
+    for _prefix, _description in zip(("light", "", "heavy"), _names):
+        for _showers in (False, True):
+            _base = _prefix + _kind + ("showers" if _showers else "")
+            _label = _description + (" зарядами" if _showers else "")
+            if _showers and _kind == "rain":
+                _label = {"light": "Небольшой ливень", "": "Ливень", "heavy": "Сильный ливень"}[_prefix]
+            SYMBOLS[_base] = (_base, _label)
+            # Preserve the provider's documented extra 's' in these two codes.
+            _thunder = _base + "andthunder"
+            if _showers and _prefix == "light" and _kind in ("sleet", "snow"):
+                _thunder = "lights" + _kind + "showersandthunder"
+            SYMBOLS[_thunder] = (_thunder, _label + ", гроза")
 
 
 def split_symbol(code):
@@ -146,14 +143,14 @@ def split_symbol(code):
         return code[:-4], 1
     if code.endswith("_night"):
         return code[:-6], 0
+    if code.endswith("_polartwilight"):
+        return code[:-14], None
     return code, None
 
 
 def map_symbol(code):
-    """Символ MET Norway -> (иконка, описание). Гроза: rain/snow по типу осадков."""
+    """Keep every documented condition distinct; unknown codes stay cloudy."""
     base, _ = split_symbol(code)
-    if base.endswith("andthunder"):
-        return ("snow" if "snow" in base else "rain"), "Гроза"
     return SYMBOLS.get(base, ("clouds", "Облачно"))
 
 

@@ -94,6 +94,9 @@ body.night {
 /* Маленькие иконки прогноза статичны: экономим GPU Apple A5
    (специфичность .f-icon svg * выше классов .rays/.drop/... — анимации гаснут) */
 .f-icon svg * { -webkit-animation: none; animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .w-icon svg * { -webkit-animation: none; animation: none; }
+}
 .f-temp { font-size: 28px; font-weight: 300; margin-top: 2px; white-space: nowrap; }
 .f-day { font-size: 17px; font-weight: 300; opacity: .85; line-height: 24px; white-space: nowrap; }
 .f-weekday { font-size: 13px; margin-right: 5px; }
@@ -407,6 +410,102 @@ var ICONS = {
       + '</g></svg>'
 };
 
+// Compose lightweight SVGs once; all three renderers share these exact assets.
+var ICON_LABELS = { sun: 'Ясно', moon: 'Ясная ночь', clouds: 'Пасмурно',
+  fair: 'Преимущественно ясно', partlycloudy: 'Переменная облачность', fog: 'Туман' };
+var NIGHT_ICONS = { sun: 'moon' };
+
+function weatherCloud(fill) {
+  return '<g fill="' + fill + '"><circle cx="64" cy="96" r="27"/>'
+       + '<circle cx="103" cy="78" r="36"/><circle cx="145" cy="98" r="27"/>'
+       + '<rect x="46" y="94" width="116" height="30" rx="15"/></g>';
+}
+
+function weatherSky(night) {
+  var source = night ? ICONS.moon : ICONS.sun;
+  return '<g transform="translate(10,-1) scale(0.65)">'
+       + source.slice(source.indexOf('>') + 1, source.lastIndexOf('</svg>')) + '</g>';
+}
+
+function weatherPrecipitation(kind, intensity, thunder) {
+  var html = '', count = intensity + 2;
+  // Sleet always includes both water and ice, even in the light variant.
+  for (var i = 0; i < count; i++) {
+    var x = 56 + i * 88 / (count - 1), y = 144 + (i % 2) * 13;
+    if (thunder) { x = 42 + i * 60 / (count - 1); }
+    if (kind === 'rain' || (kind === 'sleet' && i % 2 === 0)) {
+      html += '<line x1="' + (x + 4) + '" y1="' + (y - 7) + '" x2="' + (x - 3)
+            + '" y2="' + (y + 10) + '" stroke="#6fb7ff" stroke-width="7" stroke-linecap="round"/>';
+    } else {
+      html += '<path d="M ' + (x - 7) + ' ' + y + ' h 14 M ' + x + ' ' + (y - 7)
+            + ' v 14 M ' + (x - 5) + ' ' + (y - 5) + ' l 10 10 M ' + (x + 5)
+            + ' ' + (y - 5) + ' l -10 10" fill="none" stroke="#eaf4ff" stroke-width="3.5" stroke-linecap="round"/>';
+    }
+  }
+  if (thunder) {
+    html += '<path d="M 137 113 L 116 147 H 133 L 121 181 L 164 134 H 144 L 156 113 Z" fill="#ffd34d" stroke="#e5ae24" stroke-width="2" stroke-linejoin="round"/>';
+  }
+  return html;
+}
+
+function buildWeatherIcon(kind, intensity, showers, thunder, night) {
+  return '<svg viewBox="0 0 200 200">' + (showers ? weatherSky(night) : '')
+       + weatherCloud(intensity === 2 || thunder ? '#9aacc2' : '#c8d4e4')
+       + weatherPrecipitation(kind, intensity, thunder) + '</svg>';
+}
+
+function registerWeatherIcons() {
+  var sky = ['fair', 'partlycloudy'];
+  for (var i = 0; i < sky.length; i++) {
+    var key = sky[i];
+    for (var n = 0; n < 2; n++) {
+      var variant = key + (n ? '_night' : '');
+      // A small cloud leaves the clear sky visible; partly cloudy covers more sky.
+      var cloud = i === 0 ? '<g transform="translate(73,67) scale(0.58)">' : '<g transform="translate(12,35) scale(0.94)">';
+      ICONS[variant] = '<svg viewBox="0 0 200 200">' + weatherSky(n)
+                     + cloud + weatherCloud('#dbe3ee') + '</g></svg>';
+      ICON_LABELS[variant] = ICON_LABELS[key];
+    }
+    NIGHT_ICONS[key] = key + '_night';
+  }
+  ICONS.fog = '<svg viewBox="0 0 200 200">' + weatherCloud('#b7c5d6')
+            + '<path d="M 30 134 H 153 M 48 151 H 174 M 26 168 H 148" stroke="#dbe3ee" stroke-width="9" stroke-linecap="round"/></svg>';
+  var kinds = ['rain', 'sleet', 'snow'];
+  var names = [ ['Небольшой дождь', 'Дождь', 'Сильный дождь'],
+                ['Небольшой мокрый снег', 'Мокрый снег', 'Сильный мокрый снег'],
+                ['Небольшой снег', 'Снег', 'Снегопад'] ];
+  var prefixes = ['light', '', 'heavy'];
+  for (var k = 0; k < kinds.length; k++) {
+    for (var level = 0; level < 3; level++) {
+      for (var showers = 0; showers < 2; showers++) {
+        for (var thunder = 0; thunder < 2; thunder++) {
+          key = prefixes[level] + kinds[k] + (showers ? 'showers' : '') + (thunder ? 'andthunder' : '');
+          // Locationforecast 2.0 intentionally retains these misspelled identifiers.
+          if (level === 0 && k > 0 && showers && thunder) {
+            key = 'lights' + kinds[k] + 'showersandthunder';
+          }
+          ICON_LABELS[key] = names[k][level] + (showers ? ' зарядами' : '') + (thunder ? ', гроза' : '');
+          if (showers && k === 0) {
+            ICON_LABELS[key] = ['Небольшой ливень', 'Ливень', 'Сильный ливень'][level] + (thunder ? ', гроза' : '');
+          }
+          ICONS[key] = buildWeatherIcon(kinds[k], level, showers, thunder, false);
+          if (showers) {
+            NIGHT_ICONS[key] = key + '_night';
+            ICONS[key + '_night'] = buildWeatherIcon(kinds[k], level, showers, thunder, true);
+            ICON_LABELS[key + '_night'] = ICON_LABELS[key];
+          }
+        }
+      }
+    }
+  }
+}
+registerWeatherIcons();
+
+function weatherIconKey(icon, isDay) {
+  if (!Object.prototype.hasOwnProperty.call(ICONS, icon)) { return 'clouds'; }
+  return !isDay && Object.prototype.hasOwnProperty.call(NIGHT_ICONS, icon) ? NIGHT_ICONS[icon] : icon;
+}
+
 // ---------- Погода ----------
 var elCity = document.getElementById('wCity');
 var elIcon = document.getElementById('wIcon');
@@ -641,8 +740,10 @@ function renderWeather(w) {
   // w.is_day из кэша. Ночью вместо солнца показываем луну.
   var dayNow = (typeof geoLat === 'number') ? sunIsUp(new Date(), geoLat, geoLon)
                                             : !!w.is_day;
-  if (icon === 'sun' && !dayNow) { icon = 'moon'; }
-  elIcon.innerHTML = ICONS[icon] || ICONS.clouds;
+  icon = weatherIconKey(icon, dayNow);
+  elIcon.innerHTML = ICONS[icon];
+  elIcon.setAttribute('role', 'img');
+  elIcon.setAttribute('aria-label', ICON_LABELS[icon]);
   document.body.className = dayNow ? 'day' : 'night';
   var temp = fmtDeg(w.temp);
   var negative = temp.charAt(0) === '−';
@@ -661,16 +762,16 @@ function renderWeather(w) {
 function renderDailyForecast(list) {
   var html = '';
   var weekdays = ['ВС', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
-  var labels = { sun: 'Ясно', clouds: 'Облачно', rain: 'Дождь', snow: 'Снег' };
+
   for (var i = 0; i < Math.min(5, list.length); i++) {
     var f = list[i];
     var parts = f.date.split('-');
     var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-    var icon = Object.prototype.hasOwnProperty.call(labels, f.icon) ? f.icon : 'clouds';
+    var icon = weatherIconKey(f.icon, true);
     html += '<div class="f-item"><div class="f-day"><span class="f-weekday">'
           + weekdays[date.getDay()] + '</span> '
           + pad2(date.getDate()) + '.' + pad2(date.getMonth() + 1) + '</div>'
-          + '<div class="f-icon" role="img" aria-label="' + labels[icon] + '">' + ICONS[icon] + '</div>'
+          + '<div class="f-icon" role="img" aria-label="' + ICON_LABELS[icon] + '">' + ICONS[icon] + '</div>'
           + '<div class="f-temp">' + fmtDeg(f.temp) + '&deg;</div></div>';
   }
   elDailyForecast.innerHTML = html || '<div class="f-empty">нет данных</div>';
@@ -681,10 +782,9 @@ function renderForecast(list) {
   var html = '';
   for (var i = 0; i < list.length; i++) {
     var f = list[i];
-    var icon = f.icon;
-    if (icon === 'sun' && !f.is_day) { icon = 'moon'; }
+    var icon = weatherIconKey(f.icon, f.is_day);
     html += '<div class="f-item"><div class="f-time">' + f.time + '</div>'
-          + '<div class="f-icon">' + (ICONS[icon] || ICONS.clouds) + '</div>'
+          + '<div class="f-icon" role="img" aria-label="' + ICON_LABELS[icon] + '">' + ICONS[icon] + '</div>'
           + '<div class="f-temp">' + fmtDeg(f.temp) + '&deg;</div></div>';
   }
   elForecast.innerHTML = html;

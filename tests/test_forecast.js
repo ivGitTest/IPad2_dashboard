@@ -18,6 +18,10 @@ var context = {
   pad2: function (n) { return (n < 10 ? '0' : '') + n; }
 };
 vm.createContext(context);
+vm.runInContext(script.slice(script.indexOf('var ICONS'), script.indexOf('// ---------- Погода')), context);
+['sun', 'moon', 'clouds', 'rain', 'snow'].forEach(function (key) {
+  context.ICONS[key] = key.toUpperCase();
+});
 vm.runInContext(script.slice(script.indexOf('function renderWeather'), script.indexOf('function fetchWeather')), context);
 ['elCity', 'elIcon', 'elTempMinus', 'elTempDigits', 'elDesc', 'elFeels', 'elUpd'].forEach(function (key) {
   context[key] = node(key);
